@@ -2,12 +2,26 @@
 
 A MERN application built from `HAYA-product-flow-and-design-brief.pdf`. The interface adapts to phone, tablet and laptop use: single-column mobile screens, bottom navigation, large daily actions and wider review layouts on larger screens.
 
+## Repository layout
+
+- [frontend/](frontend/) contains the React/Vite application and browser tests.
+- [backend/](backend/) contains the Express API, MongoDB tooling, Docker image, and AWS infrastructure.
+- Each folder is a Git submodule with its own package manifest and lockfile. The root commands work with both folders.
+
+```powershell
+git clone --recurse-submodules https://github.com/Devmode009/hiya.git
+# In an existing checkout:
+git submodule update --init --recursive
+```
+
+The domain model and site template live in both packages because the frontend runs an offline sample workspace and the backend enforces the same rules for connected users. Apply model and template changes to both copies when they affect both modes.
+
 ## Start the interface
 
 Requires Node.js 24 LTS and npm.
 
 ```powershell
-npm ci
+npm ci --prefix frontend
 npm run dev
 ```
 
@@ -18,21 +32,22 @@ Open **http://localhost:5173**. Development starts in a clearly labelled sample 
 Requires Docker Desktop for MongoDB, or an existing MongoDB connection.
 
 ```powershell
-Copy-Item .env.example .env
-# Edit .env and choose LOCAL_ADMIN_PASSWORD (12+ characters).
-docker compose up -d --wait
+npm ci --prefix backend
+Copy-Item backend/.env.example backend/.env
+# Edit backend/.env and choose LOCAL_ADMIN_PASSWORD (12+ characters).
+docker compose -f backend/compose.yaml up -d --wait
 npm run dev:full
 ```
 
-Select **Sign in** at http://localhost:5173. With `SEED_DEMO=true`, use `owner@haya.demo`, `manager@haya.demo`, `supervisor@haya.demo` or `client@haya.demo` with the password you set. With `SEED_DEMO=false`, the initial account uses `BOOTSTRAP_OWNER_EMAIL` and starts empty. Seeding applies only to a new database; editing `.env` does not reset existing credentials or data.
+Select **Sign in** at http://localhost:5173. With `SEED_DEMO=true`, use `owner@haya.demo`, `manager@haya.demo`, `supervisor@haya.demo` or `client@haya.demo` with the password you set. With `SEED_DEMO=false`, the initial account uses `BOOTSTRAP_OWNER_EMAIL` and starts empty. Restart the backend after changing `backend/.env` to apply the configured local account emails and passwords. Sample workspace data is seeded only when the database is first initialized.
 
-If MongoDB is already installed, set `MONGODB_URI=mongodb://127.0.0.1:27017/` and `MONGODB_DATABASE=haya` in `.env`; no Docker or replica-set URI is required for this initial backend. If no local server is running, `npm run dev:mongo` starts a real MongoDB process on that address with persistent data in ignored `.local/mongodb/`. Keep it running in a separate terminal, then run `npm run dev:full`. The helper reuses an existing server when one is reachable and never resets an existing database. Its first run may download MongoDB if the development binary is not cached.
+If MongoDB is already installed, set `MONGODB_URI=mongodb://127.0.0.1:27017/` and `MONGODB_DATABASE=haya` in `backend/.env`; no Docker or replica-set URI is required for this initial backend. If no local server is running, `npm run dev:mongo` starts a real MongoDB process on that address with persistent data in ignored `.local/mongodb/`. Keep it running in a separate terminal, then run `npm run dev:full`. The helper reuses an existing server when one is reachable and never resets an existing database. Its first run may download MongoDB if the development binary is not cached.
 
-The local unauthenticated MongoDB server binds to `127.0.0.1` and is for development only. AWS uses authenticated, TLS-only MongoDB in private subnets. `npm run dev:server` starts only Express; `npm run build` checks frontend/backend TypeScript and builds React. Frontend changes reload automatically. Restart the development command after backend or `.env` changes; API file watching is opt-in with `npm run dev:server -- --watch-api` because Windows file watchers can interrupt requests when local database files change.
+The local unauthenticated MongoDB server binds to `127.0.0.1` and is for development only. AWS uses authenticated, TLS-only MongoDB in private subnets. `npm run dev:server` starts only Express; `npm run build` checks frontend/backend TypeScript and builds React. Frontend changes reload automatically. Restart the development command after backend or `backend/.env` changes; API file watching is opt-in with `npm run dev:server -- --watch-api` because Windows file watchers can interrupt requests when local database files change.
 
 ## Implemented workflows
 
-- Project and first-site creation, with all **74 mandatory source activities** copied into a site snapshot.
+- Multi-site projects with Full, Half, and Quarter Table presets, selectable catalogue activities, and a separate point budget per site.
 - Project → site → stage → work group → activity navigation, with remembered site context.
 - Quantity updates, notes, photos, text drafts, independent approvals and requests for changes.
 - Integer work ledger, cumulative rounding, allocation caps, idempotent requests and locked decisions.
@@ -46,10 +61,10 @@ The dashboard, site, checklist, reports, attendance, resources, approvals, quali
 
 ## AWS deployment
 
-See [the deployment guide](docs/AWS-DEPLOYMENT.md) and [operator script](scripts/aws/deploy.ps1). No AWS resources have been created in this implementation session.
+See [the deployment guide](backend/docs/AWS-DEPLOYMENT.md) and [operator script](backend/scripts/aws/deploy.ps1). No AWS resources have been created in this implementation session.
 
 ```powershell
-.\scripts\aws\deploy.ps1 -Domain example.com -HostedZoneId Z123456789 -OwnerEmail owner@example.com -Region ap-south-1
+.\backend\scripts\aws\deploy.ps1 -Domain example.com -HostedZoneId Z123456789 -OwnerEmail owner@example.com -Region ap-south-1
 ```
 
 The CDK stack provisions private S3/CloudFront frontend hosting, ECS Fargate/HTTPS ALB, Cognito, private versioned evidence storage, a three-node MongoDB replica set on EC2, Secrets Manager, CloudWatch and daily AWS Backup snapshots. It does not replace MongoDB with DocumentDB.
@@ -61,12 +76,12 @@ npm test
 npm run build
 npm run test:e2e
 npm run test:api
-npm ci --prefix infra
-npm run check --prefix infra
-npm run synth --prefix infra -- -c domain=example.com -c hostedZoneId=Z0123456789EXAMPLE -c ownerEmail=owner@example.com -c region=ap-south-1
+npm ci --prefix backend/infra
+npm run check --prefix backend/infra
+npm run synth --prefix backend/infra -- -c domain=example.com -c hostedZoneId=Z0123456789EXAMPLE -c ownerEmail=owner@example.com -c region=ap-south-1
 ```
 
-Browser tests use installed Chrome on Windows; set `HAYA_CHROME` for another executable. Other systems use Playwright’s Chrome channel. API tests launch a temporary real MongoDB replica set and may download its binary on first use. Production data is never used. Screenshots are generated under `test-results/`.
+Browser tests use installed Chrome on Windows; set `HAYA_CHROME` for another executable. Other systems use Playwright’s Chrome channel. API tests launch a temporary real MongoDB replica set and may download its binary on first use. Production data is never used. Screenshots are generated under `frontend/test-results/`.
 
 ## First-release boundaries
 

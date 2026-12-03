@@ -1,0 +1,6 @@
+[submodule "backend"]
+	path = backend
+	url = ../hiya-backend.git
+[submodule "frontend"]
+	path = frontend
+	url = ../hiya-frontend.git
